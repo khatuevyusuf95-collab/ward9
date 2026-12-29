@@ -48,6 +48,8 @@ claude-share:not([hidden]){display:block}
 @media (prefers-reduced-motion:reduce){#grain{animation:none}}
 #fps button{display:inline-block;width:74px;margin:8px 8px 0 0;padding:10px 0;background:#1c1616;border:1px solid var(--dim)}
 #fps button.on{background:var(--rust)}
+[hidden]{display:none!important}
+#vrHint{color:#d8a36a}
 </style>
 </head>
 <body>
@@ -296,7 +298,7 @@ for(let index=0;index<2;index++){
   thumbPivots.push(pivot);thumbParent=pivot;
  }
  const handData={root,palm,jointMeshes,boneMeshes,chains,inputHand,controller,index,fallbackFingers,thumbPivots,thumbPivot};
- controller.add(root);scene.add(controller);
+ controller.children.filter(o=>o.name===root.name).forEach(o=>controller.remove(o));controller.add(root);scene.add(controller);
  vrHands.push(handData);vrControllers.push(controller);
 }
 }
@@ -344,7 +346,7 @@ for(const handData of vrHands){
    if(pose){
     st.lost=0;
     const p=pose.transform.position;
-    _vrTargetPos.set(p.x,p.y,p.z);
+    _vrTargetPos.set(p.x,p.y,p.z);if(vrRig)_vrTargetPos.applyMatrix4(vrRig.matrixWorld);
     if(!st.init){st.pos.copy(_vrTargetPos);st.vel.set(0,0,0);st.init=true}
     _vrDelta.subVectors(_vrTargetPos,st.pos);
     st.vel.addScaledVector(_vrDelta,stiffness*hdt);
@@ -558,7 +560,7 @@ for(const handData of vrHands){
    }
   }else if(vrFlashDroppedPos){
    // Telekinesis check: look toward the dropped flashlight while in VR
-   const toFlash=new THREE.Vector3(vrFlashDroppedPos.x-cam.position.x,vrFlashDroppedPos.y-cam.position.y,vrFlashDroppedPos.z-cam.position.z);
+   const cw=cam.getWorldPosition(new THREE.Vector3()),toFlash=new THREE.Vector3(vrFlashDroppedPos.x-cw.x,vrFlashDroppedPos.y-cw.y,vrFlashDroppedPos.z-cw.z);
    const distFlash=toFlash.length();
    const camFwd=new THREE.Vector3(0,0,-1).applyQuaternion(cam.quaternion);
    const aimDot=distFlash>.001?toFlash.clone().normalize().dot(camFwd):0;
@@ -801,7 +803,7 @@ function update(dt){t+=dt;played+=dt;if(Math.floor(played/300)>mad){mad++;anger(
 const due=queue.filter(q=>q.at<=t);queue=queue.filter(q=>q.at>t);due.forEach(q=>q.fn());
 yaw+=((keys.ArrowLeft?1:0)-(keys.ArrowRight?1:0))*2.4*sens*dt;
 let vx=0,vz=0,turn=0;
-if(vrMode&&R&&R.xr.isPresenting){const src=R.xr.getSession()?.inputSources||[];for(const q of src){const a=q.gamepad?.axes||[];if(q.handedness==='left'&&a.length>=2){vx+=Math.abs(a[0])>.14?a[0]:0;vz+=Math.abs(a[1])>.14?a[1]:0}if(q.handedness==='right'&&a.length>=2&&Math.abs(a[0])>.25)turn+=a[0]}}
+if(vrMode&&R&&R.xr.isPresenting){const src=R.xr.getSession()?.inputSources||[];for(const q of src){const a=q.gamepad?.axes||[];if(q.handedness==='left'&&a.length>=2){const ax=a.length>3?a[2]:a[0],ay=a.length>3?a[3]:a[1];vx+=Math.abs(ax)>.14?ax:0;vz+=Math.abs(ay)>.14?ay:0}}}
 let fx=(keys.KeyD?1:0)-(keys.KeyA?1:0)+jx+vx,fz=(keys.KeyS||keys.ArrowDown?1:0)-(keys.KeyW||keys.ArrowUp?1:0)+jz+vz;
 if(vrMode&&turn){yaw-=turn*2.4*sens*dt}
 const len=Math.hypot(fx,fz),run=(keys.ShiftLeft||keys.ShiftRight||sprint)&&!tired&&len>.2&&!duck&&!hide;
@@ -813,7 +815,7 @@ cam.fov+=((run?81:72)-cam.fov)*Math.min(1,dt*8);cam.updateProjectionMatrix();
 const sp=(duck?1.5:run?5:2.9)*dt,dx=(fx*Math.cos(yaw)+fz*Math.sin(yaw))*sp,dz=(fz*Math.cos(yaw)-fx*Math.sin(yaw))*sp;
 if(!blocked(P.x+dx,P.z)&&!hitTable(P.x+dx,P.z))P.x+=dx;if(!blocked(P.x,P.z+dz)&&!hitTable(P.x,P.z+dz))P.z+=dz;
 if(len>.2&&!duck&&!hide&&(foot-=dt)<0){foot=run?.3:.52;stepSnd(run?.38:.22)}
-eye+=((duck&&!hide?.95:1.62)-eye)*Math.min(1,dt*9);cam.position.set(P.x,eye+(len>.2&&!hide?Math.sin(t*(run?20:12))*.045:Math.sin(t*1.7)*.008),P.z);cam.rotation.set(pitch,yaw,len>.2&&!hide?Math.sin(t*(run?10:6))*.008:0);
+eye+=((duck&&!hide?.95:1.62)-eye)*Math.min(1,dt*9);if(!vrMode){cam.position.set(P.x,eye+(len>.2&&!hide?Math.sin(t*(run?20:12))*.045:Math.sin(t*1.7)*.008),P.z);cam.rotation.set(pitch,yaw,len>.2&&!hide?Math.sin(t*(run?10:6))*.008:0)}
 const sm=Math.min(1,dt*10),lim=v=>Math.max(-.35,Math.min(.35,v));torch.target.position.set(lim(yaw-pyaw),lim(ppitch-pitch),-1);pyaw+=(yaw-pyaw)*sm;ppitch+=(pitch-ppitch)*sm;
 if(vrMode&&vrFlashlight&&vrFlashlight.visible){
  if(!vrFlashHeld&&vrFlashDroppedPos){
@@ -890,7 +892,7 @@ if(knifeMesh){
  }
 }
 if(vrHandInteractCd>0)vrHandInteractCd=Math.max(0,vrHandInteractCd-dt);
-const isMobileVr=vrMode&&/Android|iPhone|iPad|iPod|Mobile/i.test(navigator.userAgent);
+const isMobileVr=vrMode&&!/Quest|Oculus/i.test(navigator.userAgent)&&/Android|iPhone|iPad|iPod|Mobile/i.test(navigator.userAgent);
 if(vrMode&&!isMobileVr&&R?.xr?.isPresenting&&vrHandInteractCd<=0){
  const src=R.xr.getSession()?.inputSources||[];
  let handPush=false,handGrab=false,handSpeed=0,handNearLocker=null,handNearExit=false,handNearKnife=false;
@@ -1004,7 +1006,25 @@ g.fillStyle='#000';g.fillRect(0,0,c.width,c.height);const still=matchMedia('(pre
 const h=c.height*(1.05+Math.max(0,1-left/900)*.45),w=h*.8,j=still?0:26;
 g.drawImage(mug,(c.width-w)/2+rnd(-j,j),(c.height-h)/2+rnd(-j,j),w,h)}
 let last=0,nextFrameAt=0;
-function frame(now,xrFrame){if(!R?.xr?.isPresenting)requestAnimationFrame(frame);const effCap=vrMode&&R?.xr?.isPresenting?Math.max(cap,90):cap;if(now<nextFrameAt-2)return;nextFrameAt+=1000/effCap;if(nextFrameAt<now)nextFrameAt=now;const dt=Math.min(.05,(now-last)/1000||0);last=now;if(vrMode&&xrFrame)updateVRHands(xrFrame,dt);if(state==='play')update(dt);else if(room)netIdle();drawScare();if(scene&&cam)R.render(scene,cam)}
+let vrRig=null,vrTurn=0,vrHead=0,vrSnap=false,vrPrevA=false,vrPrev=null,vrHud=null,vrFace=null,vrHudTex,vrHudKey='';
+const vrHudCv=document.createElement('canvas');vrHudCv.width=512;vrHudCv.height=256;
+function vrInput(){if(!vrRig||vrRig.parent!==scene){vrRig=new THREE.Group();scene.add(vrRig)}
+if(cam.parent!==vrRig)vrRig.add(cam);for(const c of vrControllers)if(c.parent!==vrRig)vrRig.add(c);
+const q=new THREE.Quaternion();cam.getWorldQuaternion(q);const e=new THREE.Euler().setFromQuaternion(q,'YXZ');yaw=vrHead=+e.y;pitch=+e.x;
+let a=false;for(const src of R.xr.getSession()?.inputSources||[]){const gp=src.gamepad;if(!gp||src.handedness!=='right')continue;const x=(gp.axes.length>3?gp.axes[2]:gp.axes[0])||0;
+if(Math.abs(x)>.7&&!vrSnap){vrTurn-=Math.sign(x)*Math.PI/6;vrSnap=true}else if(Math.abs(x)<.3)vrSnap=false;a=!!gp.buttons[4]?.pressed}
+const sc=$('screen');if(a&&!vrPrevA&&state!=='play'&&sc.style.display==='flex'&&!sc.classList.contains('cut')){if(state==='pause')openGoMenu();else{startGame();vrTurn+=yaw-vrHead;vrPrev=null}}vrPrevA=a}
+function vrPlace(){if(!vrRig||cam.parent!==vrRig)return;const h=cam.position,hx=+h.x,hz=+h.z,c=Math.cos(vrTurn),s=Math.sin(vrTurn);
+if(vrPrev&&state==='play'&&!hide){const dx=hx-vrPrev.x,dz=hz-vrPrev.z;if(Math.hypot(dx,dz)<.3){const mx=dx*c+dz*s,mz=dz*c-dx*s;if(!blocked(P.x+mx,P.z,.25))P.x+=mx;if(!blocked(P.x,P.z+mz,.25))P.z+=mz}}
+vrPrev={x:hx,z:hz};vrRig.rotation.y=vrTurn;vrRig.position.set(P.x-hx*c-hz*s,0,P.z+hx*s-hz*c);
+if(!vrHud||vrHud.parent!==cam){const flat=(w,ht,map,y,z)=>{const o=new THREE.Mesh(new THREE.PlaneGeometry(w,ht),new THREE.MeshBasicMaterial({map,transparent:true,depthTest:false,fog:false}));o.position.set(0,y,z);o.renderOrder=20;cam.add(o);return o};
+vrHudTex=new THREE.CanvasTexture(vrHudCv);vrFace=flat(1,1.25,new THREE.CanvasTexture(mug),0,-.85);vrHud=flat(.9,.45,vrHudTex,-.2,-1.1);vrHudKey=''}
+const scare=scareEnd>performance.now();if(scare&&!vrFace.visible){vrFace.material.map.image=mug;vrFace.material.map.needsUpdate=true}vrFace.visible=scare;vrHud.visible=!scare;
+const play=state==='play',txt=id=>$(id)?$(id).textContent:'',msg=$('msg').style.opacity==='1'?txt('msg'):'';
+const lines=play?[txt('count'),txt('timer'),msg]:[txt('h'),txt('p'),'Press A to continue'],key=state+lines.join('|');
+if(key===vrHudKey)return;vrHudKey=key;const g=vrHudCv.getContext('2d');g.clearRect(0,0,512,256);if(!play){g.fillStyle='rgba(0,0,0,.85)';g.fillRect(0,0,512,256)}g.textAlign='center';g.shadowColor='#000';g.shadowBlur=6;
+let y=40;lines.forEach((line,i)=>{if(!line)return;g.font=(i===1&&play?40:i===0&&!play?36:22)+'px Georgia';g.fillStyle=i===1&&play?'#ff3b2f':'#d8d2c4';let row='';for(const w of line.split(' ')){if(row&&g.measureText(row+w).width>480){g.fillText(row,256,y);y+=28;row=''}row+=w+' '}g.fillText(row,256,y);y+=play?52:40});vrHudTex.needsUpdate=true}
+function frame(now,xrFrame){if(!R?.xr?.isPresenting)requestAnimationFrame(frame);const effCap=vrMode&&R?.xr?.isPresenting?Math.max(cap,90):cap;if(!vrMode&&now<nextFrameAt-2)return;nextFrameAt+=1000/effCap;if(nextFrameAt<now)nextFrameAt=now;const dt=Math.min(.05,(now-last)/1000||0);last=now;if(vrMode&&xrFrame){vrInput();updateVRHands(xrFrame,dt)}if(state==='play')update(dt);else if(room)netIdle();if(vrMode&&xrFrame)vrPlace();drawScare();if(scene&&cam)R.render(scene,cam)}
 const scr=$('screen');
 function showNetError(msg){const n=$('net');if(n){n.style.color='#ff7b6b';n.textContent=msg}}
 function ensureThreeLoaded(cb){
@@ -1028,13 +1048,7 @@ function startGame(){
   scareEnd=0;jx=jz=0;touch.clear();$('go').blur();$('mode').style.display='none';$('mode').hidden=true;$('go').hidden=false;$('opts').hidden=false;$('fs').hidden=false;$('leave').hidden=false;scr.style.display='none';state='play';$('go2').style.display='none';
  });
 }
-function bindTap(el,fn){
- if(!el)return;
- let lastFire=0;
- const run=e=>{const now=performance.now();if(now-lastFire<220)return;lastFire=now;e.preventDefault();fn(e)};
- el.addEventListener('click',run);
- el.addEventListener('pointerup',e=>{if(e.pointerType!=='mouse')run(e)});
-}
+function bindTap(el,fn){if(el)el.addEventListener('click',e=>{e.preventDefault();fn(e)})}
 function openGoMenu(){
  if(state==='pause'){$('go').blur();scr.style.display='none';AC&&AC.resume&&AC.resume();state='play'}
  else if(state==='left'){state='menu';lvl=0;scr.classList.remove('bye');end('Ward 9','The hospital closed in 1987. The night nurse never left.');$('go').textContent='Play';$('go2').style.display=''}
@@ -1044,17 +1058,17 @@ bindTap($('go'),openGoMenu);
 bindTap($('mobileMode'),()=>{vrMode=false;$('mode').style.display='none';$('mode').hidden=true;$('go').hidden=false;startGame()});
 bindTap($('modeBack'),()=>{$('mode').style.display='none';$('mode').hidden=true;$('go').hidden=false;$('opts').hidden=false;$('fs').hidden=false;$('leave').hidden=false;$('go2').hidden=false});
 $('vrMode').onclick=async()=>{
-if(!navigator.xr){$('vrHint').textContent='WebXR is not available in this browser. Try a supported headset browser over HTTPS.';return}
+if(!navigator.xr){$('vrHint').textContent='VR needs a headset. On a Quest 3S, open this page in the headset’s own Browser.';return}
 try{
-const ok=await navigator.xr.isSessionSupported('immersive-vr');if(!ok){$('vrHint').textContent='This browser or device does not report immersive VR support.';return}
+const ok=await navigator.xr.isSessionSupported('immersive-vr');if(!ok){$('vrHint').textContent='VR needs a headset. On a Quest 3S, open this page in the headset’s own Browser.';return}
 vrSession=await navigator.xr.requestSession('immersive-vr',{optionalFeatures:['local-floor','bounded-floor','hand-tracking']});
 vrMode=true;
-if(!R){build();built=lvl}else if(built!==lvl){build();built=lvl}
+build();built=lvl;
 R.xr.setReferenceSpaceType('local-floor');
 await R.xr.setSession(vrSession);
 try{if(vrSession.updateTargetFrameRate&&vrSession.supportedFrameRates){const rates=vrSession.supportedFrameRates;const pref=[cap,120,90,72].find(r=>rates.includes(r));if(pref)await vrSession.updateTargetFrameRate(pref)}}catch(_){}
-vrSession.addEventListener('end',()=>{vrSession=null;vrMode=false;vrHands.forEach(h=>{h.root.visible=false;if(h.worldRoot)h.worldRoot.visible=false});R.setAnimationLoop(null);requestAnimationFrame(frame);if(state==='play')pause()},{once:true});
-audio();reset();scareEnd=0;$('screen').style.display='none';state='play';$('go2').style.display='none';R.setAnimationLoop(frame);
+vrSession.addEventListener('end',()=>{vrSession=null;vrMode=false;scene.add(cam);if(vrHud)vrHud.visible=vrFace.visible=false;vrHands.forEach(h=>{h.root.visible=false;if(h.worldRoot)h.worldRoot.visible=false});R.setAnimationLoop(null);requestAnimationFrame(frame);if(state==='play')pause()},{once:true});
+audio();reset();vrTurn=yaw;vrPrev=null;cam.position.set(0,1.6,0);cam.rotation.set(0,0,0);scareEnd=0;$('screen').style.display='none';state='play';$('go2').style.display='none';R.setAnimationLoop(frame);
 }catch(e){vrMode=false;$('vrHint').textContent='Could not start VR. Check headset permissions and open the game from an HTTPS page.'}
 };
 $('go2').onclick=()=>{lvl=1;openGoMenu()};
