@@ -1057,7 +1057,7 @@ function openGoMenu(){
 bindTap($('go'),openGoMenu);
 bindTap($('mobileMode'),()=>{vrMode=false;$('mode').style.display='none';$('mode').hidden=true;$('go').hidden=false;startGame()});
 bindTap($('modeBack'),()=>{$('mode').style.display='none';$('mode').hidden=true;$('go').hidden=false;$('opts').hidden=false;$('fs').hidden=false;$('leave').hidden=false;$('go2').hidden=false});
-$('vrMode').onclick=async()=>{
+bindTap($('vrMode'),async()=>{if($('vrHint'))$('vrHint').textContent='Checking XR...';
 const msg='VR needs a WebXR headset. On Meta Quest 2, 3, or 3S, open this page in Meta Quest Browser over HTTPS.';
 if(!navigator.xr){$('vrHint').textContent=msg;return}
 try{
