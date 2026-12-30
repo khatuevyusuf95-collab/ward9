@@ -1058,10 +1058,16 @@ bindTap($('go'),openGoMenu);
 bindTap($('mobileMode'),()=>{vrMode=false;$('mode').style.display='none';$('mode').hidden=true;$('go').hidden=false;startGame()});
 bindTap($('modeBack'),()=>{$('mode').style.display='none';$('mode').hidden=true;$('go').hidden=false;$('opts').hidden=false;$('fs').hidden=false;$('leave').hidden=false;$('go2').hidden=false});
 $('vrMode').onclick=async()=>{
-if(!navigator.xr){$('vrHint').textContent='VR needs a headset. On a Quest 3S, open this page in the headset’s own Browser.';return}
+const msg='VR needs a WebXR headset. On Meta Quest 2, 3, or 3S, open this page in Meta Quest Browser over HTTPS.';
+if(!navigator.xr){$('vrHint').textContent=msg;return}
 try{
-const ok=await navigator.xr.isSessionSupported('immersive-vr');if(!ok){$('vrHint').textContent='VR needs a headset. On a Quest 3S, open this page in the headset’s own Browser.';return}
+const ok=await navigator.xr.isSessionSupported('immersive-vr');
+if(!ok){$('vrHint').textContent=msg;return}
+try{
 vrSession=await navigator.xr.requestSession('immersive-vr',{optionalFeatures:['local-floor','bounded-floor','hand-tracking']});
+}catch(_){
+vrSession=await navigator.xr.requestSession('immersive-vr',{optionalFeatures:['local-floor','bounded-floor']});
+}
 vrMode=true;
 build();built=lvl;
 R.xr.setReferenceSpaceType('local-floor');
@@ -1069,7 +1075,7 @@ await R.xr.setSession(vrSession);
 try{if(vrSession.updateTargetFrameRate&&vrSession.supportedFrameRates){const rates=vrSession.supportedFrameRates;const pref=[cap,120,90,72].find(r=>rates.includes(r));if(pref)await vrSession.updateTargetFrameRate(pref)}}catch(_){}
 vrSession.addEventListener('end',()=>{vrSession=null;vrMode=false;scene.add(cam);if(vrHud)vrHud.visible=vrFace.visible=false;vrHands.forEach(h=>{h.root.visible=false;if(h.worldRoot)h.worldRoot.visible=false});R.setAnimationLoop(null);requestAnimationFrame(frame);if(state==='play')pause()},{once:true});
 audio();reset();vrTurn=yaw;vrPrev=null;cam.position.set(0,1.6,0);cam.rotation.set(0,0,0);scareEnd=0;$('screen').style.display='none';state='play';$('go2').style.display='none';R.setAnimationLoop(frame);
-}catch(e){vrMode=false;$('vrHint').textContent='Could not start VR. Check headset permissions and open the game from an HTTPS page.'}
+}catch(e){vrMode=false;$('vrHint').textContent='Could not start VR on this headset. Check browser permissions and HTTPS.'}
 };
 $('go2').onclick=()=>{lvl=1;openGoMenu()};
 
