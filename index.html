@@ -1076,7 +1076,7 @@ try{if(vrSession.updateTargetFrameRate&&vrSession.supportedFrameRates){const rat
 vrSession.addEventListener('end',()=>{vrSession=null;vrMode=false;scene.add(cam);if(vrHud)vrHud.visible=vrFace.visible=false;vrHands.forEach(h=>{h.root.visible=false;if(h.worldRoot)h.worldRoot.visible=false});R.setAnimationLoop(null);requestAnimationFrame(frame);if(state==='play')pause()},{once:true});
 audio();reset();vrTurn=yaw;vrPrev=null;cam.position.set(0,1.6,0);cam.rotation.set(0,0,0);scareEnd=0;$('screen').style.display='none';state='play';$('go2').style.display='none';R.setAnimationLoop(frame);
 }catch(e){vrMode=false;$('vrHint').textContent='Could not start VR on this headset. Check browser permissions and HTTPS.'}
-};
+});
 $('go2').onclick=()=>{lvl=1;openGoMenu()};
 
 function pause(){if(state!=='play')return;state='pause';document.exitPointerLock&&document.exitPointerLock();AC&&AC.suspend&&AC.suspend();touch.clear();jx=jz=0;knob.style.transform='';for(const k in keys)keys[k]=false;end('Paused','She is waiting for you.');$('go').textContent='Resume'}
